@@ -2,7 +2,6 @@
 import { useEffect, useMemo, useState } from "react";
 import {
   LayoutDashboard,
-  BedDouble,
   CalendarDays,
   Users,
   Receipt,
@@ -25,7 +24,8 @@ import {
   ChevronDown,
   SlidersHorizontal,
   ArrowRight,
-  Sparkles
+  Sparkles,
+  Trash2
 } from "lucide-react";
 
 import "./App.css";
@@ -40,7 +40,6 @@ const API_BASE_URL = import.meta.env.VITE_API_URL;
 const navigation = [
   { name: "Dashboard", icon: LayoutDashboard },
   { name: "Customers", icon: Users },
-  { name: "Rooms", icon: BedDouble },
   { name: "Bookings", icon: CalendarDays },
   { name: "Services", icon: Sparkles },
   { name: "Billing & Invoices", icon: Receipt },
@@ -121,528 +120,6 @@ const transactions = [
   }
 ];
 
-const stats = [
-  {
-    label: "Total revenue",
-    value: "₹2,45,800",
-    change: "+12.5%",
-    note: "Compared with last month",
-    icon: Wallet,
-    tone: "gold"
-  },
-  {
-    label: "Total bookings",
-    value: "128",
-    change: "+8.2%",
-    note: "Compared with last month",
-    icon: CalendarDays,
-    tone: "sage"
-  },
-  {
-    label: "Available rooms",
-    value: "18 / 50",
-    change: "36% available",
-    note: "Across all room categories",
-    icon: BedDouble,
-    tone: "blue"
-  },
-  {
-    label: "Pending payments",
-    value: "₹18,500",
-    change: "Needs attention",
-    note: "Outstanding balance",
-    icon: Clock,
-    tone: "clay"
-  }
-];
-
-/* =========================================
-   ROOMS SAMPLE DATA
-========================================= */
-
-const initialRooms = [
-  {
-    id: 1,
-    number: "101",
-    name: "Deluxe Cottage",
-    category: "Deluxe",
-    price: 4500,
-    capacity: 2,
-    status: "Available"
-  },
-  {
-    id: 2,
-    number: "102",
-    name: "Premium Suite",
-    category: "Premium",
-    price: 6500,
-    capacity: 3,
-    status: "Occupied"
-  },
-  {
-    id: 3,
-    number: "103",
-    name: "Pool Villa",
-    category: "Villa",
-    price: 9500,
-    capacity: 4,
-    status: "Available"
-  },
-  {
-    id: 4,
-    number: "104",
-    name: "Standard Room",
-    category: "Standard",
-    price: 3000,
-    capacity: 2,
-    status: "Maintenance"
-  },
-  {
-    id: 5,
-    number: "105",
-    name: "Deluxe Cottage",
-    category: "Deluxe",
-    price: 4500,
-    capacity: 2,
-    status: "Occupied"
-  },
-  {
-    id: 6,
-    number: "106",
-    name: "Premium Suite",
-    category: "Premium",
-    price: 6500,
-    capacity: 3,
-    status: "Available"
-  }
-];
-
-/* =========================================
-   ROOMS MANAGEMENT PAGE
-========================================= */
-
-
-function RoomsPage() {
-  const [rooms, setRooms] = useState(() => storage.get("roomTypes", []));
-  const [search, setSearch] = useState("");
-  const [category, setCategory] = useState("All");
-  const [status, setStatus] = useState("All");
-  const [showForm, setShowForm] = useState(false);
-
-  const [form, setForm] = useState({
-    name: "",
-    category: "Standard",
-    totalUnits: "",
-    availableUnits: "",
-    price: "",
-    capacity: "2",
-    maintenanceUnits: "0"
-  });
-
-  useEffect(() => {
-    storage.set("roomTypes", rooms);
-  }, [rooms]);
-
-  const updateForm = (e) => {
-    const { name, value } = e.target;
-    setForm(previous => ({
-      ...previous,
-      [name]: value
-    }));
-  };
-
-  const saveRoom = (e) => {
-    e.preventDefault();
-
-    const total = Number(form.totalUnits);
-    const available = Number(form.availableUnits);
-    const maintenance = Number(form.maintenanceUnits);
-
-    if (total <= 0) {
-      alert("Total units must be greater than zero.");
-      return;
-    }
-
-    if (available < 0 || maintenance < 0) {
-      alert("Unit quantities cannot be negative.");
-      return;
-    }
-
-    if (available + maintenance > total) {
-      alert("Available and maintenance units cannot exceed total units.");
-      return;
-    }
-
-    const newRoomType = {
-      id: Date.now(),
-      name: form.name.trim(),
-      category: form.category,
-      totalUnits: total,
-      availableUnits: available,
-      maintenanceUnits: maintenance,
-      occupiedUnits: total - available - maintenance,
-      price: Number(form.price),
-      capacity: Number(form.capacity)
-    };
-
-    setRooms(previous => [...previous, newRoomType]);
-
-    setForm({
-      name: "",
-      category: "Standard",
-      totalUnits: "",
-      availableUnits: "",
-      price: "",
-      capacity: "2",
-      maintenanceUnits: "0"
-    });
-
-    setShowForm(false);
-  };
-
-  const deleteRoomType = (id) => {
-    if (!window.confirm("Delete this room category?")) return;
-
-    setRooms(previous => previous.filter(room => room.id !== id));
-  };
-
-  const filteredRooms = rooms.filter(room => {
-    const matchesSearch =
-      `${room.name} ${room.category}`
-        .toLowerCase()
-        .includes(search.toLowerCase());
-
-    const matchesCategory =
-      category === "All" || room.category === category;
-
-    const matchesStatus =
-      status === "All" ||
-      (status === "Available" && room.availableUnits > 0) ||
-      (status === "Full" && room.availableUnits === 0) ||
-      (status === "Maintenance" && room.maintenanceUnits > 0);
-
-    return matchesSearch && matchesCategory && matchesStatus;
-  });
-
-  const totalUnits = rooms.reduce(
-    (sum, room) => sum + room.totalUnits, 0
-  );
-
-  const availableUnits = rooms.reduce(
-    (sum, room) => sum + room.availableUnits, 0
-  );
-
-  const occupiedUnits = rooms.reduce(
-    (sum, room) => sum + room.occupiedUnits, 0
-  );
-
-  const maintenanceUnits = rooms.reduce(
-    (sum, room) => sum + room.maintenanceUnits, 0
-  );
-
-  return (
-    <div className="rooms-page">
-
-      <section className="rooms-welcome">
-        <div>
-          <div className="section-kicker">PROPERTY MANAGEMENT</div>
-          <h2>Rooms & Inventory</h2>
-          <p>Manage room categories, inventory and availability.</p>
-        </div>
-
-        <button
-          className="primary-button"
-          onClick={() => setShowForm(true)}
-        >
-          <Plus size={17} /> Add room category
-        </button>
-      </section>
-
-      <section className="room-summary-grid">
-
-        <article className="room-summary-card">
-          <span>Total units</span>
-          <strong>{totalUnits}</strong>
-          <small>Total resort inventory</small>
-        </article>
-
-        <article className="room-summary-card">
-          <span>Available</span>
-          <strong>{availableUnits}</strong>
-          <small>Ready for booking</small>
-        </article>
-
-        <article className="room-summary-card">
-          <span>Occupied</span>
-          <strong>{occupiedUnits}</strong>
-          <small>Currently booked</small>
-        </article>
-
-        <article className="room-summary-card">
-          <span>Maintenance</span>
-          <strong>{maintenanceUnits}</strong>
-          <small>Unavailable units</small>
-        </article>
-
-      </section>
-
-      <section className="surface-card rooms-inventory">
-
-        <div className="rooms-toolbar">
-          <div>
-            <div className="section-kicker">ROOM INVENTORY</div>
-            <h3>Room categories</h3>
-            <p>View and manage your resort accommodation inventory.</p>
-          </div>
-
-          <label className="search-field">
-            <Search size={16} />
-            <input
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              placeholder="Search room category..."
-            />
-          </label>
-        </div>
-
-        <div className="room-filters">
-
-          <label>
-            <span>Category</span>
-            <select
-              value={category}
-              onChange={e => setCategory(e.target.value)}
-            >
-              <option value="All">All categories</option>
-              <option value="Standard">Standard</option>
-              <option value="Deluxe">Deluxe</option>
-              <option value="Premium">Premium</option>
-              <option value="Villa">Villa</option>
-            </select>
-          </label>
-
-          <label>
-            <span>Availability</span>
-            <select
-              value={status}
-              onChange={e => setStatus(e.target.value)}
-            >
-              <option value="All">All availability</option>
-              <option value="Available">Available</option>
-              <option value="Full">Fully occupied</option>
-              <option value="Maintenance">Maintenance</option>
-            </select>
-          </label>
-
-        </div>
-
-        <div className="table-wrap">
-          <table className="booking-table rooms-table">
-            <thead>
-              <tr>
-                <th>ROOM TYPE</th>
-                <th>CATEGORY</th>
-                <th>TOTAL UNITS</th>
-                <th>AVAILABLE</th>
-                <th>OCCUPIED</th>
-                <th>MAINTENANCE</th>
-                <th>CAPACITY</th>
-                <th>PRICE / NIGHT</th>
-                <th>ACTION</th>
-              </tr>
-            </thead>
-
-            <tbody>
-              {filteredRooms.map(room => (
-                <tr key={room.id}>
-                  <td className="room-name-cell">{room.name}</td>
-                  <td>{room.category}</td>
-                  <td>{room.totalUnits}</td>
-                  <td>
-                    <span className="status-pill available">
-                      {room.availableUnits}
-                    </span>
-                  </td>
-                  <td>{room.occupiedUnits}</td>
-                  <td>{room.maintenanceUnits}</td>
-                  <td>{room.capacity} Guests</td>
-                  <td className="amount-cell">
-                    ₹{room.price.toLocaleString("en-IN")}
-                  </td>
-                  <td>
-                    <button
-                      type="button"
-                      className="filter-button"
-                      onClick={() => deleteRoomType(room.id)}
-                    >
-                      Delete
-                    </button>
-                  </td>
-                </tr>
-              ))}
-
-              {filteredRooms.length === 0 && (
-                <tr>
-                  <td colSpan="9" className="empty-state">
-                    No room categories found.
-                  </td>
-                </tr>
-              )}
-            </tbody>
-          </table>
-        </div>
-
-        <div className="rooms-table-footer">
-          Showing {filteredRooms.length} categories of {rooms.length}
-        </div>
-
-      </section>
-
-      {showForm && (
-        <div
-          className="room-modal-overlay"
-          onClick={() => setShowForm(false)}
-        >
-          <section
-            className="room-modal"
-            onClick={e => e.stopPropagation()}
-          >
-
-            <div className="room-modal-header">
-              <div>
-                <div className="section-kicker">ROOM INVENTORY</div>
-                <h3>Add room category</h3>
-                <p>Add accommodation types and their inventory.</p>
-              </div>
-
-              <button
-                type="button"
-                className="icon-button"
-                onClick={() => setShowForm(false)}
-                aria-label="Close form"
-              >
-                <X size={20} />
-              </button>
-            </div>
-
-            <form onSubmit={saveRoom}>
-              <div className="room-form-grid">
-
-                <label>
-                  Room type name *
-                  <input
-                    name="name"
-                    value={form.name}
-                    onChange={updateForm}
-                    placeholder="e.g. Deluxe Cottage"
-                    required
-                  />
-                </label>
-
-                <label>
-                  Category *
-                  <select
-                    name="category"
-                    value={form.category}
-                    onChange={updateForm}
-                  >
-                    <option value="Standard">Standard</option>
-                    <option value="Deluxe">Deluxe</option>
-                    <option value="Premium">Premium</option>
-                    <option value="Villa">Villa</option>
-                  </select>
-                </label>
-
-                <label>
-                  Total units *
-                  <input
-                    type="number"
-                    name="totalUnits"
-                    value={form.totalUnits}
-                    onChange={updateForm}
-                    placeholder="e.g. 10"
-                    min="1"
-                    required
-                  />
-                </label>
-
-                <label>
-                  Available units *
-                  <input
-                    type="number"
-                    name="availableUnits"
-                    value={form.availableUnits}
-                    onChange={updateForm}
-                    placeholder="e.g. 8"
-                    min="0"
-                    required
-                  />
-                </label>
-
-                <label>
-                  Maintenance units
-                  <input
-                    type="number"
-                    name="maintenanceUnits"
-                    value={form.maintenanceUnits}
-                    onChange={updateForm}
-                    min="0"
-                  />
-                </label>
-
-                <label>
-                  Price per night (₹) *
-                  <input
-                    type="number"
-                    name="price"
-                    value={form.price}
-                    onChange={updateForm}
-                    placeholder="e.g. 4500"
-                    min="1"
-                    required
-                  />
-                </label>
-
-                <label>
-                  Guest capacity per unit *
-                  <input
-                    type="number"
-                    name="capacity"
-                    value={form.capacity}
-                    onChange={updateForm}
-                    min="1"
-                    max="20"
-                    required
-                  />
-                </label>
-
-              </div>
-
-              <div className="room-modal-actions">
-
-                <button
-                  type="button"
-                  className="filter-button"
-                  onClick={() => setShowForm(false)}
-                >
-                  Cancel
-                </button>
-
-                <button type="submit" className="primary-button">
-                  <Plus size={16} /> Save category
-                </button>
-
-              </div>
-            </form>
-
-          </section>
-        </div>
-      )}
-
-    </div>
-  );
-}
-
 
 /* =========================================
    BOOKINGS MANAGEMENT PAGE
@@ -650,425 +127,488 @@ function RoomsPage() {
 
 
 function BookingsPage() {
-  const [roomTypes, setRoomTypes] = useState(() => storage.get("roomTypes", []));
+  const roomCategories = ["Standard", "Deluxe", "Premium", "Villa"];
   const [bookings, setBookings] = useState(() => storage.get("bookings", []));
+  const [customers, setCustomers] = useState(() => storage.get("customers", []));
+  const [services] = useState(() => storage.get("services", []));
+  const [bookingServices, setBookingServices] = useState(() => storage.get("bookingServices", []));
+  const [invoices, setInvoices] = useState(() => storage.get("invoices", []));
+  const [payments, setPayments] = useState(() => storage.get("payments", []));
   const [search, setSearch] = useState("");
   const [showForm, setShowForm] = useState(false);
+  const [step, setStep] = useState(1);
 
   const [form, setForm] = useState({
-    customerName: "",
+    customerId: "",
+    full_name: "",
     phone: "",
-    roomTypeId: "",
+    email: "",
+    address: "",
     checkIn: "",
     checkOut: "",
-    guests: "1"
+    guests: "1",
+    roomTypeId: "",
+    roomCategory: "",
+    roomPrice: "",
+    selectedServices: {},
+    paymentAmount: "",
+    paymentMethod: "Cash",
+    paymentNotes: ""
   });
 
-  useEffect(() => {
-    storage.set("roomTypes", roomTypes);
-  }, [roomTypes]);
 
   useEffect(() => {
     storage.set("bookings", bookings);
   }, [bookings]);
 
+  useEffect(() => {
+    storage.set("customers", customers);
+  }, [customers]);
+
+  useEffect(() => {
+    storage.set("bookingServices", bookingServices);
+  }, [bookingServices]);
+
+  useEffect(() => {
+    storage.set("invoices", invoices);
+  }, [invoices]);
+
+  useEffect(() => {
+    storage.set("payments", payments);
+  }, [payments]);
+
   const updateForm = (e) => {
     const { name, value } = e.target;
-    setForm(previous => ({
-      ...previous,
-      [name]: value
-    }));
-  };
 
-  const getAvailableForDates = (roomType, checkIn, checkOut) => {
-    if (!checkIn || !checkOut) {
-      return roomType.totalUnits - roomType.maintenanceUnits;
+    if (name === "customerId") {
+      const selectedCustomer = customers.find(
+        customer => String(customer.id ?? customer.customer_id) === String(value)
+      );
+
+      setForm(previous => ({
+        ...previous,
+        customerId: value,
+        full_name: selectedCustomer?.full_name || selectedCustomer?.name || "",
+        phone: selectedCustomer?.phone || "",
+        email: selectedCustomer?.email || "",
+        address: selectedCustomer?.address || ""
+      }));
+      return;
     }
 
-    const overlappingBookings = bookings.filter(booking =>
-      booking.roomTypeId === roomType.id &&
-      booking.status !== "Cancelled" &&
-      checkIn < booking.checkOut &&
-      checkOut > booking.checkIn
-    ).length;
-
-    return Math.max(
-      0,
-      roomType.totalUnits - roomType.maintenanceUnits - overlappingBookings
-    );
+    setForm(previous => ({ ...previous, [name]: value }));
   };
 
-  const selectedRoomType = roomTypes.find(
-    room => String(room.id) === form.roomTypeId
-  );
-
-  const availableForSelectedDates = selectedRoomType
-    ? getAvailableForDates(
-        selectedRoomType,
-        form.checkIn,
-        form.checkOut
-      )
+  const nights = form.checkIn && form.checkOut
+    ? Math.max(0, Math.ceil((new Date(form.checkOut) - new Date(form.checkIn)) / 86400000))
     : 0;
 
-  const saveBooking = (e) => {
-    e.preventDefault();
+  const selectedServiceLines = services
+    .filter(service => service.is_active && Number(form.selectedServices[service.id] || 0) > 0)
+    .map(service => ({
+      serviceId: service.id,
+      serviceName: service.service_name,
+      quantity: Number(form.selectedServices[service.id]),
+      unitPrice: Number(service.price),
+      total: Number(service.price) * Number(form.selectedServices[service.id])
+    }));
 
-    if (!form.checkIn || !form.checkOut) {
-      alert("Please select check-in and check-out dates.");
+  const roomAmount = form.roomCategory && Number(form.roomPrice) > 0
+    ? Number(form.roomPrice) * nights
+    : 0;
+  const servicesAmount = selectedServiceLines.reduce((sum, item) => sum + item.total, 0);
+  const subtotal = roomAmount + servicesAmount;
+  const cgst = Number((subtotal * 0.025).toFixed(2));
+  const sgst = Number((subtotal * 0.025).toFixed(2));
+  const gst = Number((cgst + sgst).toFixed(2));
+  const grandTotal = Number((subtotal + gst).toFixed(2));
+
+  const closeForm = () => {
+    setShowForm(false);
+    setStep(1);
+    setForm({
+      customerId: "",
+      full_name: "", phone: "", email: "", address: "",
+      checkIn: "", checkOut: "", guests: "1", roomTypeId: "",
+      roomCategory: "", roomPrice: "", selectedServices: {}, paymentAmount: "",
+      paymentMethod: "Cash", paymentNotes: ""
+    });
+  };
+
+  const goNext = () => {
+    if (step === 1) {
+      const selectedCustomer = customers.find(
+        customer => String(customer.id ?? customer.customer_id) === String(form.customerId)
+      );
+      if (!selectedCustomer) {
+        alert(customers.length
+          ? "Please select a customer from the Customers page."
+          : "Please add a customer in the Customers page before creating a booking.");
+        return;
+      }
+    }
+    if (step === 2) {
+      if (!form.checkIn || !form.checkOut || form.checkOut <= form.checkIn) {
+        alert("Please select valid check-in and check-out dates.");
+        return;
+      }
+      if (!form.roomCategory) {
+        alert("Please select a room category.");
+        return;
+      }
+      if (!form.roomPrice || Number(form.roomPrice) <= 0) {
+        alert("Please enter a valid room price.");
+        return;
+      }
+      if (Number(form.guests) < 1) {
+        alert("Please enter at least one guest.");
+        return;
+      }
+    }
+    setStep(previous => Math.min(4, previous + 1));
+  };
+
+  const saveBooking = () => {
+    if (!form.roomCategory || Number(form.roomPrice) <= 0 || nights < 1) {
+      alert("Please complete the booking and room details.");
+      setStep(2);
       return;
     }
 
-    if (form.checkOut <= form.checkIn) {
-      alert("Check-out must be after check-in.");
-      return;
-    }
-
-    if (!selectedRoomType) {
-      alert("Please select a room category.");
-      return;
-    }
-
-    const guests = Number(form.guests);
-
-    if (guests < 1 || guests > selectedRoomType.capacity) {
-      alert(`Maximum capacity is ${selectedRoomType.capacity} guests per unit.`);
-      return;
-    }
-
-    const available = getAvailableForDates(
-      selectedRoomType,
-      form.checkIn,
-      form.checkOut
+    const customer = customers.find(
+      item => String(item.id ?? item.customer_id) === String(form.customerId)
     );
 
-    if (available <= 0) {
-      alert("No units are available for these dates.");
+    if (!customer) {
+      alert("Please select a valid customer from the Customers page.");
+      setStep(1);
       return;
     }
 
-    const newBooking = {
-      id: Date.now(),
-      bookingNumber: `MER-${Date.now().toString().slice(-6)}`,
-      customerName: form.customerName.trim(),
-      phone: form.phone.trim(),
-      roomTypeId: selectedRoomType.id,
-      roomTypeName: selectedRoomType.name,
+    const customerName = customer.full_name || customer.name || "";
+    const phone = customer.phone || "";
+    const email = customer.email || "";
+    const address = customer.address || "";
+
+    const bookingId = Date.now();
+    const bookingNumber = `MER-${String(bookingId).slice(-6)}`;
+    const booking = {
+      id: bookingId,
+      bookingNumber,
+      customerId: customer.id ?? customer.customer_id,
+      customerName,
+      phone,
+      email,
+      address,
+      roomTypeId: form.roomCategory,
+      roomTypeName: form.roomCategory,
+      roomCategory: form.roomCategory,
+      roomCount: 1,
       checkIn: form.checkIn,
       checkOut: form.checkOut,
-      guests,
-      pricePerNight: selectedRoomType.price,
+      guests: Number(form.guests),
+      pricePerNight: Number(form.roomPrice),
+      totalAmount: roomAmount,
       status: "Confirmed",
       createdAt: new Date().toISOString()
     };
 
-    setBookings(previous => [...previous, newBooking]);
+    const serviceRecords = selectedServiceLines.map((item, index) => ({
+      id: bookingId + index + 1,
+      bookingId,
+      bookingNumber,
+      customerName: booking.customerName,
+      serviceId: item.serviceId,
+      serviceName: item.serviceName,
+      quantity: item.quantity,
+      unitPrice: item.unitPrice,
+      total: item.total,
+      createdAt: new Date().toISOString()
+    }));
 
-    setForm({
-      customerName: "",
-      phone: "",
-      roomTypeId: "",
-      checkIn: "",
-      checkOut: "",
-      guests: "1"
-    });
+    const invoiceItems = [
+      { description: `${form.roomCategory} (${nights} night(s))`, quantity: nights, unitPrice: Number(form.roomPrice), total: roomAmount },
+      ...selectedServiceLines.map(item => ({
+        description: item.serviceName,
+        quantity: item.quantity,
+        unitPrice: item.unitPrice,
+        total: item.total
+      }))
+    ];
 
-    setShowForm(false);
+    const invoice = {
+      id: bookingId + 100,
+      invoiceNumber: `MER-${bookingId}`,
+      bookingId,
+      bookingNumber,
+      customerName: booking.customerName,
+      customerPhone: phone,
+      type: "Final",
+      date: new Date().toISOString(),
+      items: invoiceItems,
+      subtotal,
+      cgst,
+      sgst,
+      tax: gst,
+      total: grandTotal,
+      status: "Generated"
+    };
+
+    const paidAmount = Number(form.paymentAmount || 0);
+    if (paidAmount < 0 || paidAmount > grandTotal) {
+      alert("Payment amount must be between ₹0 and the final total.");
+      setStep(4);
+      return;
+    }
+
+    const payment = paidAmount > 0 ? {
+      id: bookingId + 200,
+      bookingId,
+      bookingNumber,
+      customerName: booking.customerName,
+      amount: paidAmount,
+      method: form.paymentMethod,
+      notes: form.paymentNotes.trim(),
+      status: "Completed",
+      date: new Date().toISOString()
+    } : null;
+
+    setBookings(previous => [...previous, booking]);
+    if (serviceRecords.length) setBookingServices(previous => [...previous, ...serviceRecords]);
+    setInvoices(previous => [invoice, ...previous]);
+    if (payment) setPayments(previous => [payment, ...previous]);
+
+    alert(`Booking ${bookingNumber} saved and invoice ${invoice.invoiceNumber} generated.`);
+    closeForm();
   };
 
   const cancelBooking = (bookingId) => {
     if (!window.confirm("Cancel this booking?")) return;
+    setBookings(previous => previous.map(booking =>
+      booking.id === bookingId ? { ...booking, status: "Cancelled" } : booking
+    ));
+  };
+
+  const deleteBooking = (bookingId) => {
+    const booking = bookings.find(item => String(item.id) === String(bookingId));
+    if (!booking) return;
+
+    const confirmed = window.confirm(
+      `Permanently delete booking ${booking.bookingNumber || bookingId}? Its linked invoices, payments and service entries will also be deleted. Customer details will remain in Customers.`
+    );
+    if (!confirmed) return;
 
     setBookings(previous =>
-      previous.map(booking =>
-        booking.id === bookingId
-          ? { ...booking, status: "Cancelled" }
-          : booking
-      )
+      previous.filter(item => String(item.id) !== String(bookingId))
+    );
+    setBookingServices(previous =>
+      previous.filter(item => String(item.bookingId) !== String(bookingId))
+    );
+    setInvoices(previous =>
+      previous.filter(item => String(item.bookingId) !== String(bookingId))
+    );
+    setPayments(previous =>
+      previous.filter(item => String(item.bookingId) !== String(bookingId))
     );
   };
 
   const filteredBookings = bookings.filter(booking =>
     `${booking.customerName} ${booking.bookingNumber} ${booking.roomTypeName}`
-      .toLowerCase()
-      .includes(search.toLowerCase())
+      .toLowerCase().includes(search.toLowerCase())
   );
+  const confirmedBookings = bookings.filter(booking => booking.status === "Confirmed");
 
-  const confirmedBookings = bookings.filter(
-    booking => booking.status === "Confirmed"
-  );
+  const steps = ["Select Customer", "Booking & Rooms", "Services", "Payment & Invoice"];
 
   return (
     <div className="rooms-page">
-
       <section className="rooms-welcome">
         <div>
           <div className="section-kicker">RESERVATIONS</div>
           <h2>Bookings</h2>
-          <p>Manage guest reservations and room availability.</p>
+          <p>Manage guest reservations with a simple four-step process.</p>
         </div>
-
-        <button
-          className="primary-button"
-          onClick={() => setShowForm(true)}
-        >
+        <button className="primary-button" onClick={() => setShowForm(true)}>
           <Plus size={17} /> New booking
         </button>
       </section>
 
       <section className="room-summary-grid">
-
-        <article className="room-summary-card">
-          <span>Total bookings</span>
-          <strong>{bookings.length}</strong>
-          <small>All reservations</small>
-        </article>
-
-        <article className="room-summary-card">
-          <span>Confirmed</span>
-          <strong>{confirmedBookings.length}</strong>
-          <small>Active reservations</small>
-        </article>
-
-        <article className="room-summary-card">
-          <span>Cancelled</span>
-          <strong>
-            {bookings.filter(b => b.status === "Cancelled").length}
-          </strong>
-          <small>Cancelled bookings</small>
-        </article>
-
-        <article className="room-summary-card">
-          <span>Room categories</span>
-          <strong>{roomTypes.length}</strong>
-          <small>Inventory types</small>
-        </article>
-
+        <article className="room-summary-card"><span>Total bookings</span><strong>{bookings.length}</strong><small>All reservations</small></article>
+        <article className="room-summary-card"><span>Confirmed</span><strong>{confirmedBookings.length}</strong><small>Active reservations</small></article>
+        <article className="room-summary-card"><span>Cancelled</span><strong>{bookings.filter(b => b.status === "Cancelled").length}</strong><small>Cancelled bookings</small></article>
       </section>
 
       <section className="surface-card rooms-inventory">
-
         <div className="rooms-toolbar">
           <div>
             <div className="section-kicker">RESERVATION LIST</div>
             <h3>Guest bookings</h3>
             <p>Search and manage resort reservations.</p>
           </div>
-
           <label className="search-field">
             <Search size={16} />
-            <input
-              value={search}
-              onChange={e => setSearch(e.target.value)}
-              placeholder="Search guest or booking..."
-            />
+            <input value={search} onChange={e => setSearch(e.target.value)} placeholder="Search guest or booking..." />
           </label>
         </div>
-
         <div className="table-wrap">
           <table className="booking-table">
-            <thead>
-              <tr>
-                <th>BOOKING ID</th>
-                <th>GUEST</th>
-                <th>ROOM CATEGORY</th>
-                <th>CHECK-IN</th>
-                <th>CHECK-OUT</th>
-                <th>GUESTS</th>
-                <th>STATUS</th>
-                <th>ACTION</th>
-              </tr>
-            </thead>
-
+            <thead><tr><th>BOOKING ID</th><th>GUEST</th><th>ROOM CATEGORY</th><th>CHECK-IN</th><th>CHECK-OUT</th><th>GUESTS</th><th>STATUS</th><th>ACTION</th></tr></thead>
             <tbody>
               {filteredBookings.map(booking => (
                 <tr key={booking.id}>
                   <td>{booking.bookingNumber}</td>
-                  <td>
-                    <strong>{booking.customerName}</strong>
-                    <br />
-                    <small>{booking.phone}</small>
-                  </td>
+                  <td><strong>{booking.customerName}</strong><br /><small>{booking.phone}</small></td>
                   <td>{booking.roomTypeName}</td>
                   <td>{booking.checkIn}</td>
                   <td>{booking.checkOut}</td>
                   <td>{booking.guests}</td>
-                  <td>
-                    <span
-                      className={`status-pill ${
-                        booking.status === "Confirmed"
-                          ? "available"
-                          : "cancelled"
-                      }`}
-                    >
-                      {booking.status}
-                    </span>
-                  </td>
-                  <td>
+                  <td><span className={`status-pill ${booking.status === "Confirmed" ? "available" : "cancelled"}`}>{booking.status}</span></td>
+                  <td className="booking-actions">
                     {booking.status === "Confirmed" && (
-                      <button
-                        type="button"
-                        className="filter-button"
-                        onClick={() => cancelBooking(booking.id)}
-                      >
-                        Cancel
-                      </button>
+                      <button type="button" className="filter-button" onClick={() => cancelBooking(booking.id)}>Cancel</button>
                     )}
+                    <button
+                      type="button"
+                      className="filter-button delete-action"
+                      onClick={() => deleteBooking(booking.id)}
+                      aria-label={`Delete booking ${booking.bookingNumber}`}
+                      title="Delete booking"
+                    >
+                      <Trash2 size={14} /> Delete
+                    </button>
                   </td>
                 </tr>
               ))}
-
-              {filteredBookings.length === 0 && (
-                <tr>
-                  <td colSpan="8" className="empty-state">
-                    No bookings found.
-                  </td>
-                </tr>
-              )}
+              {filteredBookings.length === 0 && <tr><td colSpan="8" className="empty-state">No bookings found.</td></tr>}
             </tbody>
           </table>
         </div>
-
       </section>
 
       {showForm && (
-        <div
-          className="room-modal-overlay"
-          onClick={() => setShowForm(false)}
-        >
-          <section
-            className="room-modal"
-            onClick={e => e.stopPropagation()}
-          >
-
+        <div className="room-modal-overlay" onClick={closeForm}>
+          <section className="room-modal booking-wizard-modal" onClick={e => e.stopPropagation()}>
             <div className="room-modal-header">
               <div>
-                <div className="section-kicker">RESERVATION</div>
-                <h3>Create booking</h3>
-                <p>Enter guest and stay details.</p>
+                <div className="section-kicker">NEW RESERVATION · STEP {step} OF 4</div>
+                <h3>{steps[step - 1]}</h3>
+                <p>Complete each section in order to create the guest booking.</p>
               </div>
-
-              <button
-                type="button"
-                className="icon-button"
-                onClick={() => setShowForm(false)}
-              >
-                <X size={20} />
-              </button>
+              <button type="button" className="icon-button" onClick={closeForm} aria-label="Close form"><X size={20} /></button>
             </div>
 
-            <form onSubmit={saveBooking}>
-              <div className="room-form-grid">
-
-                <label>
-                  Guest name *
-                  <input
-                    name="customerName"
-                    value={form.customerName}
-                    onChange={updateForm}
-                    placeholder="Enter guest name"
-                    required
-                  />
-                </label>
-
-                <label>
-                  Phone number
-                  <input
-                    name="phone"
-                    value={form.phone}
-                    onChange={updateForm}
-                    placeholder="Enter phone number"
-                  />
-                </label>
-
-                <label>
-                  Room category *
-                  <select
-                    name="roomTypeId"
-                    value={form.roomTypeId}
-                    onChange={updateForm}
-                    required
-                  >
-                    <option value="">Select room category</option>
-                    {roomTypes.map(room => (
-                      <option key={room.id} value={room.id}>
-                        {room.name} — ₹{room.price}/night
-                      </option>
-                    ))}
-                  </select>
-                </label>
-
-                <label>
-                  Number of guests *
-                  <input
-                    type="number"
-                    name="guests"
-                    value={form.guests}
-                    onChange={updateForm}
-                    min="1"
-                    required
-                  />
-                </label>
-
-                <label>
-                  Check-in *
-                  <input
-                    type="date"
-                    name="checkIn"
-                    value={form.checkIn}
-                    onChange={updateForm}
-                    required
-                  />
-                </label>
-
-                <label>
-                  Check-out *
-                  <input
-                    type="date"
-                    name="checkOut"
-                    value={form.checkOut}
-                    onChange={updateForm}
-                    min={form.checkIn || undefined}
-                    required
-                  />
-                </label>
-
-              </div>
-
-              {selectedRoomType && (
-                <div className="room-availability-notice">
-                  <strong>{selectedRoomType.name}</strong>
-                  <p>
-                    Units available for selected dates:{" "}
-                    <strong>{availableForSelectedDates}</strong>
-                  </p>
-                    <p>
-                    Price per night: ₹
-                    {selectedRoomType.price.toLocaleString("en-IN")}
-                  </p>
+            <div className="booking-wizard-progress">
+              {steps.map((label, index) => (
+                <div className={`booking-wizard-step ${step === index + 1 ? "active" : ""} ${step > index + 1 ? "done" : ""}`} key={label}>
+                  <span>{index + 1}</span><small>{label}</small>
                 </div>
-              )}
+              ))}
+            </div>
 
-              <div className="room-modal-actions">
-
-                <button
-                  type="button"
-                  className="filter-button"
-                  onClick={() => setShowForm(false)}
-                >
-                  Cancel
-                </button>
-
-                <button type="submit" className="primary-button">
-                  <Plus size={16} /> Confirm booking
-                </button>
-
+            {step === 1 && (
+              <div className="booking-wizard-content">
+                <h4>Select Existing Customer</h4>
+                <p className="booking-wizard-help">Customer details are taken directly from the Customers page. To add or edit a guest, use the Customers page first.</p>
+                <div className="room-form-grid">
+                  <label>Customer *
+                    <select name="customerId" value={form.customerId} onChange={updateForm} required>
+                      <option value="">Select a saved customer</option>
+                      {customers.map(customer => {
+                        const customerId = customer.id ?? customer.customer_id;
+                        const customerName = customer.full_name || customer.name || "Unnamed customer";
+                        return (
+                          <option key={customerId} value={customerId}>
+                            {customerName} — {customer.phone || "No phone"}
+                          </option>
+                        );
+                      })}
+                    </select>
+                  </label>
+                </div>
+                {form.customerId && (
+                  <div className="booking-customer-summary">
+                    <strong>{form.full_name}</strong>
+                    <span>Phone: {form.phone || "—"}</span>
+                    <span>Email: {form.email || "—"}</span>
+                    <span>Address: {form.address || "—"}</span>
+                  </div>
+                )}
+                {!customers.length && (
+                  <p className="booking-wizard-help">No customers found. Please add a customer on the Customers page before creating a booking.</p>
+                )}
               </div>
-            </form>
+            )}
 
+            {step === 2 && (
+              <div className="booking-wizard-content">
+                <h4>Booking & Room Type</h4>
+                <p className="booking-wizard-help">Choose the stay dates and accommodation category.</p>
+                <div className="room-form-grid">
+                  <label>Check-in date *<input type="date" name="checkIn" value={form.checkIn} onChange={updateForm} /></label>
+                  <label>Check-out date *<input type="date" name="checkOut" value={form.checkOut} min={form.checkIn || undefined} onChange={updateForm} /></label>
+                  <label>Number of guests *<input type="number" min="1" name="guests" value={form.guests} onChange={updateForm} /></label>
+                  <label>Room category *<select name="roomCategory" value={form.roomCategory} onChange={updateForm}><option value="">Select room category</option>{roomCategories.map(category => <option key={category} value={category}>{category}</option>)}</select></label>
+                  <label>Room price per night (₹) *<input type="number" min="1" name="roomPrice" value={form.roomPrice} onChange={updateForm} placeholder="Enter room price" /></label>
+                </div>
+              </div>
+            )}
+
+            {step === 3 && (
+              <div className="booking-wizard-content">
+                <h4>Services (If Any)</h4>
+                <p className="booking-wizard-help">Select optional services and enter the required quantity.</p>
+                {services.filter(service => service.is_active).length === 0 ? (
+                  <p className="booking-wizard-empty">No active services are available. You can continue without services.</p>
+                ) : (
+                  <div className="booking-service-options">
+                    {services.filter(service => service.is_active).map(service => (
+                      <label className="booking-service-option" key={service.id}>
+                        <span><strong>{service.service_name}</strong><small>₹{Number(service.price).toLocaleString("en-IN")} each</small></span>
+                        <input type="number" min="0" value={form.selectedServices[service.id] || "0"} onChange={e => setForm(previous => ({ ...previous, selectedServices: { ...previous.selectedServices, [service.id]: e.target.value } }))} aria-label={`${service.service_name} quantity`} />
+                      </label>
+                    ))}
+                  </div>
+                )}
+                <div className="booking-wizard-total-row"><span>Selected services total</span><strong>₹{servicesAmount.toLocaleString("en-IN")}</strong></div>
+              </div>
+            )}
+
+            {step === 4 && (
+              <div className="booking-wizard-content">
+                <h4>Payment & Invoice</h4>
+                <p className="booking-wizard-help">Review the bill, record any payment and generate the invoice.</p>
+                <div className="booking-wizard-summary">
+                  <div><span>Guest</span><strong>{form.full_name}</strong></div>
+                  <div><span>Room category</span><strong>{form.roomCategory}</strong></div>
+                  <div><span>Stay</span><strong>{nights} night(s)</strong></div>
+                  <div><span>Room charges (before GST)</span><strong>₹{roomAmount.toLocaleString("en-IN")}</strong></div>
+                  <div><span>Services (before GST)</span><strong>₹{servicesAmount.toLocaleString("en-IN")}</strong></div>
+                  <div><span>Subtotal (before GST)</span><strong>₹{subtotal.toLocaleString("en-IN")}</strong></div>
+                  <div><span>CGST (2.5%)</span><strong>₹{cgst.toLocaleString("en-IN")}</strong></div>
+                  <div><span>SGST (2.5%)</span><strong>₹{sgst.toLocaleString("en-IN")}</strong></div>
+                  <div className="grand"><span>Final amount (including GST)</span><strong>₹{grandTotal.toLocaleString("en-IN")}</strong></div>
+                </div>
+                <div className="room-form-grid">
+                  <label>Amount received (₹)<input type="number" min="0" max={grandTotal} step="0.01" name="paymentAmount" value={form.paymentAmount} onChange={updateForm} placeholder="Enter amount received" /></label>
+                  <label>Payment method<select name="paymentMethod" value={form.paymentMethod} onChange={updateForm}><option>Cash</option><option>UPI</option><option>Card</option><option>Bank Transfer</option></select></label>
+                  <label className="wizard-full-width">Payment notes<input name="paymentNotes" value={form.paymentNotes} onChange={updateForm} placeholder="Optional notes" /></label>
+                </div>
+                <p className="booking-wizard-balance">Balance due: <strong>₹{Math.max(0, grandTotal - Number(form.paymentAmount || 0)).toLocaleString("en-IN")}</strong></p>
+              </div>
+            )}
+
+            <div className="room-modal-actions booking-wizard-actions">
+              <button type="button" className="filter-button" onClick={step === 1 ? closeForm : () => setStep(previous => Math.max(1, previous - 1))}>{step === 1 ? "Cancel" : "Back"}</button>
+              {step < 4 ? (
+                <button type="button" className="primary-button" onClick={goNext}>Next: {steps[step]} <ArrowRight size={16} /></button>
+              ) : (
+                <button type="button" className="primary-button" onClick={saveBooking}>Confirm Booking & Generate Invoice</button>
+              )}
+            </div>
           </section>
         </div>
       )}
-
     </div>
   );
 }
@@ -2051,8 +1591,10 @@ function BillingPage() {
   );
 
   const invoiceSubtotal = accommodationAmount + servicesTotal + extraTotal;
-  const invoiceGst = invoiceSubtotal * 0.05;
-  const invoiceTotal = invoiceSubtotal + invoiceGst;
+  const invoiceCgst = Number((invoiceSubtotal * 0.025).toFixed(2));
+  const invoiceSgst = Number((invoiceSubtotal * 0.025).toFixed(2));
+  const invoiceGst = Number((invoiceCgst + invoiceSgst).toFixed(2));
+  const invoiceTotal = Number((invoiceSubtotal + invoiceGst).toFixed(2));
 
   const balance = invoiceTotal - totalPaid;
 
@@ -2145,8 +1687,8 @@ function BillingPage() {
     );
     const cgst = Number((subtotal * 0.025).toFixed(2));
     const sgst = Number((subtotal * 0.025).toFixed(2));
-    const tax = cgst + sgst;
-    const total = subtotal + tax;
+    const tax = Number((cgst + sgst).toFixed(2));
+    const total = Number((subtotal + tax).toFixed(2));
 
     const invoice = {
       id: Date.now(),
@@ -2229,15 +1771,45 @@ function BillingPage() {
       )
       .reduce((sum, payment) => sum + Number(payment.amount || 0), 0);
 
-    const subtotal = Number(invoice.subtotal ?? invoice.total ?? 0);
-    const cgstAmount = Number(invoice.cgst ?? subtotal * 0.025);
-    const sgstAmount = Number(invoice.sgst ?? subtotal * 0.025);
-    const gstAmount = Number(invoice.tax ?? (cgstAmount + sgstAmount));
-    const grandTotal = Number(invoice.total ?? (subtotal + gstAmount));
-    const balanceDue = Math.max(0, grandTotal - paidAmount);
     const relatedBooking = bookings.find(
       (b) => String(b.id) === String(invoice.bookingId)
     );
+
+    // Include services added later from the Services page as well as
+    // services selected during booking creation, without duplicating lines.
+    const invoiceItems = [...(invoice.items || [])];
+    const linkedServices = bookingServices.filter(
+      item => String(item.bookingId) === String(invoice.bookingId)
+    );
+
+    linkedServices.forEach(service => {
+      const alreadyIncluded = invoiceItems.some(item =>
+        String(item.description || "").trim().toLowerCase() ===
+          String(service.serviceName || "").trim().toLowerCase() &&
+        Number(item.quantity || 0) === Number(service.quantity || 0) &&
+        Number(item.unitPrice || 0) === Number(service.unitPrice || 0)
+      );
+
+      if (!alreadyIncluded) {
+        invoiceItems.push({
+          description: service.serviceName || "Additional service",
+          quantity: Number(service.quantity || 0),
+          unitPrice: Number(service.unitPrice || 0),
+          total: Number(service.total || (Number(service.quantity || 0) * Number(service.unitPrice || 0)))
+        });
+      }
+    });
+
+    // Room and service prices are before GST. Add 2.5% CGST + 2.5% SGST.
+    const subtotal = invoiceItems.reduce(
+      (sum, item) => sum + Number(item.total || 0),
+      0
+    );
+    const cgstAmount = Number((subtotal * 0.025).toFixed(2));
+    const sgstAmount = Number((subtotal * 0.025).toFixed(2));
+    const gstAmount = Number((cgstAmount + sgstAmount).toFixed(2));
+    const grandTotal = Number((subtotal + gstAmount).toFixed(2));
+    const balanceDue = Math.max(0, grandTotal - paidAmount);
     const formatStayDate = (date) => {
       if (!date) return "—";
       const datePart = String(date).split("T")[0];
@@ -2245,7 +1817,7 @@ function BillingPage() {
       return year && month && day ? `${day}/${month}/${year}` : String(date);
     };
 
-    const itemRows = (invoice.items || [])
+    const itemRows = invoiceItems
       .map(
         (item) => `
           <tr>
@@ -2286,9 +1858,12 @@ function BillingPage() {
 
           .invoice {
             max-width: 850px;
+            min-height: calc(297mm - 16mm);
             margin: auto;
             border: 1px solid #e5e7df;
             padding: 38px;
+            display: flex;
+            flex-direction: column;
           }
 
           .header {
@@ -2479,10 +2054,10 @@ function BillingPage() {
           }
 
           .footer {
-            margin-top: 45px;
+            margin-top: auto;
+            padding-top: 18px;
             text-align: center;
             border-top: 1px solid #e5e7df;
-            padding-top: 25px;
           }
 
           .footer h3 {
@@ -2541,7 +2116,10 @@ function BillingPage() {
               border: none;
               padding: 7mm;
               max-width: 100%;
+              min-height: calc(297mm - 16mm);
               margin: 0;
+              display: flex;
+              flex-direction: column;
             }
 
             .header { padding-bottom: 12px; gap: 12px; }
@@ -2562,7 +2140,7 @@ function BillingPage() {
             .payment-box div { font-size: 10px; }
             .payment-box strong { font-size: 13px; margin-top: 5px; }
             .signature-section { margin-top: 20px; margin-bottom: 10px; page-break-inside: avoid; }
-            .footer { margin-top: 16px; padding-top: 10px; }
+            .footer { margin-top: auto; padding-top: 10px; }
             .footer h3 { font-size: 14px; margin-bottom: 6px; }
             .footer p { font-size: 9px; line-height: 1.4; margin: 4px 0; }
             .gold-line { margin: 8px auto; }
@@ -2697,12 +2275,22 @@ function BillingPage() {
           <div class="totals">
 
             <div class="total-row">
-              <span>Subtotal</span>
+              <span>Taxable value</span>
               <strong>₹${formatAmount(subtotal)}</strong>
             </div>
 
+            <div class="total-row">
+              <span>CGST (2.5%)</span>
+              <strong>₹${formatAmount(cgstAmount)}</strong>
+            </div>
+
+            <div class="total-row">
+              <span>SGST (2.5%)</span>
+              <strong>₹${formatAmount(sgstAmount)}</strong>
+            </div>
+
             <div class="grand-total">
-              <span>Grand Total</span>
+              <span>Grand Total (including GST)</span>
               <span>₹${formatAmount(grandTotal)}</span>
             </div>
 
@@ -2730,7 +2318,7 @@ function BillingPage() {
 
           </div>
 
-            <div class="grand-total">
+            <div class="footer">
             <h3>Thank You for Staying With Us!</h3>
 
             <div class="gold-line"></div>
@@ -3193,6 +2781,10 @@ function PaymentsPage() {
   const [methodFilter, setMethodFilter] = useState("All");
   const [statusFilter, setStatusFilter] = useState("All");
 
+  useEffect(() => {
+    storage.set("payments", payments);
+  }, [payments]);
+
   const formatCurrency = amount =>
     `₹${Number(amount || 0).toLocaleString("en-IN")}`;
 
@@ -3211,6 +2803,20 @@ function PaymentsPage() {
       (sum, payment) => sum + Number(payment.amount || 0),
       0
     );
+
+  const deletePayment = (paymentId) => {
+    const payment = payments.find(item => String(item.id) === String(paymentId));
+    if (!payment) return;
+
+    const confirmed = window.confirm(
+      `Permanently delete this payment of ${formatCurrency(payment.amount)} for ${payment.customerName || "this guest"}?`
+    );
+    if (!confirmed) return;
+
+    setPayments(previous =>
+      previous.filter(item => String(item.id) !== String(paymentId))
+    );
+  };
 
   const filteredPayments = payments.filter(payment => {
     const booking = bookings.find(
@@ -3351,6 +2957,16 @@ function PaymentsPage() {
                 <span className="status-pill">
                   {payment.status || "Unknown"}
                 </span>
+
+                <button
+                  type="button"
+                  className="filter-button delete-action"
+                  onClick={() => deletePayment(payment.id)}
+                  aria-label={`Delete payment for ${payment.customerName || "guest"}`}
+                  title="Delete payment"
+                >
+                  <Trash2 size={14} /> Delete
+                </button>
               </div>
             );
           })
@@ -3372,7 +2988,6 @@ function App() {
   const dashboardLoading = false;
   const dashboardError = "";
 
-  const roomTypes = storage.get("roomTypes", []);
   const allBookings = storage.get("bookings", []);
   const allPayments = storage.get("payments", []);
 
@@ -3409,21 +3024,6 @@ function App() {
     );
   };
 
-  const totalRooms = roomTypes.reduce(
-    (sum, room) => sum + Number(room.totalUnits || room.total || 0),
-    0
-  );
-  const availableRooms = roomTypes.reduce(
-    (sum, room) => sum + Number(room.availableUnits ?? room.available ?? 0),
-    0
-  );
-  const maintenanceRooms = roomTypes.reduce(
-    (sum, room) => sum + Number(room.maintenanceUnits ?? room.maintenance ?? 0),
-    0
-  );
-  const occupiedRooms = Math.max(0, totalRooms - availableRooms - maintenanceRooms);
-  const occupancyPercentage =
-    totalRooms > 0 ? Math.round((occupiedRooms / totalRooms) * 100) : 0;
 
   const revenueThisMonth = completedPayments
     .filter((payment) => {
@@ -3465,14 +3065,6 @@ function App() {
       tone: "sage",
     },
     {
-      label: "Available rooms",
-      value: `${availableRooms} / ${totalRooms}`,
-      change: `${occupancyPercentage}% occupied`,
-      note: "Room inventory",
-      icon: BedDouble,
-      tone: "blue",
-    },
-    {
       label: "Pending payments",
       value: formatCurrency(totalPendingPayments),
       change: "Outstanding balance",
@@ -3499,13 +3091,6 @@ function App() {
       amount: formatCurrency(payment.amount),
   }));
 
-  const occupancy = {
-    occupied: occupiedRooms,
-    available: availableRooms,
-    maintenance: maintenanceRooms,
-    total: totalRooms,
-    percentage: occupancyPercentage,
-  };
 
   const activity = {
     check_ins: activeBookings.filter((booking) => booking.checkIn === todayString).length,
@@ -3811,67 +3396,6 @@ function App() {
 
             <section className="overview-grid">
 
-              <article className="surface-card occupancy-card">
-
-                <div className="section-heading">
-
-                  <div>
-                    <div className="section-kicker">CAPACITY</div>
-                    <h3>Room occupancy</h3>
-                    <p>Live overview of your room inventory</p>
-                  </div>
-
-                  <button className="select-button">
-                    Today <ChevronDown size={14} />
-                  </button>
-
-                </div>
-
-                <div className="occupancy-body">
-
-                  <div className="donut-chart">
-                    <div className="donut-center">
-                      <strong>{occupancy.percentage}<span>%</span></strong>
-                      <small>Occupied</small>
-                    </div>
-                  </div>
-
-                  <div className="occupancy-details">
-
-                    <div className="legend-row">
-                      <span className="legend-name">
-                        <i className="legend-dot occupied-dot" />
-                        Occupied
-                      </span>
-                      <strong>{occupancy.occupied}</strong>
-                    </div>
-
-                    <div className="legend-row">
-                      <span className="legend-name">
-                        <i className="legend-dot available-dot" />
-                        Available
-                      </span>
-                      <strong>{occupancy.available}</strong>
-                    </div>
-
-                    <div className="legend-row">
-                      <span className="legend-name">
-                        <i className="legend-dot maintenance-dot" />
-                        Maintenance
-                      </span>
-                      <strong>{occupancy.maintenance}</strong>
-                    </div>
-
-                    <div className="occupancy-footnote">
-                      {occupancy.total} rooms in total
-                    </div>
-
-                  </div>
-
-                </div>
-
-              </article>
-
               <article className="surface-card activity-card">
 
                 <div className="section-heading">
@@ -4122,10 +3646,6 @@ function App() {
             </footer>
 
           </div>
-
-        ) : activePage === "Rooms" ? (
-
-              <RoomsPage />
 
         ) : activePage === "Bookings" ? (
 
