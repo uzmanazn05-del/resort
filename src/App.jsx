@@ -1,4 +1,3 @@
-
 import { useEffect, useMemo, useState } from "react";
 import {
   LayoutDashboard,
@@ -34,6 +33,23 @@ import { storage } from "./utils/storage";
 const API_BASE_URL = import.meta.env.VITE_API_URL;
 
 /* =========================================
+   GST HELPERS
+   All prices entered in the app are GST-INCLUSIVE.
+   GST (5% = 2.5% CGST + 2.5% SGST) is backed out of the final amount.
+========================================= */
+
+const round2 = (n) => Number((Number(n) || 0).toFixed(2));
+
+const splitInclusiveGst = (inclusiveTotal) => {
+  const total = round2(inclusiveTotal);
+  const taxable = round2(total / 1.05);
+  const cgst = round2(taxable * 0.025);
+  const sgst = round2(taxable * 0.025);
+  const rounding = round2(total - (taxable + cgst + sgst)) || 0; // "|| 0" avoids "-0.00"
+  return { taxable, cgst, sgst, rounding, total };
+};
+
+/* =========================================
    NAVIGATION
 ========================================= */
 
@@ -45,81 +61,6 @@ const navigation = [
   { name: "Billing & Invoices", icon: Receipt },
   { name: "Payments", icon: CreditCard },
 ];
-
-/* =========================================
-   DASHBOARD SAMPLE DATA
-========================================= */
-
-const bookings = [
-  {
-    id: "BK-1024",
-    name: "Rahul Sharma",
-    initials: "RS",
-    room: "Deluxe Cottage",
-    checkin: "04 Nov 2026",
-    checkout: "06 Nov 2026",
-    amount: "₹8,500",
-    status: "Checked in"
-  },
-  {
-    id: "BK-1025",
-    name: "Ayesha Khan",
-    initials: "AK",
-    room: "Premium Suite",
-    checkin: "04 Nov 2026",
-    checkout: "05 Nov 2026",
-    amount: "₹6,000",
-    status: "Confirmed"
-  },
-  {
-    id: "BK-1026",
-    name: "Arjun Reddy",
-    initials: "AR",
-    room: "Standard Room",
-    checkin: "05 Nov 2026",
-    checkout: "07 Nov 2026",
-    amount: "₹5,000",
-    status: "Pending"
-  },
-  {
-    id: "BK-1027",
-    name: "Priya Sharma",
-    initials: "PS",
-    room: "Pool Villa",
-    checkin: "05 Nov 2026",
-    checkout: "08 Nov 2026",
-    amount: "₹15,000",
-    status: "Confirmed"
-  }
-];
-
-const transactions = [
-  {
-    name: "Rahul Sharma",
-    type: "Room booking",
-    method: "UPI",
-    amount: "+₹8,500",
-    time: "10:42 AM",
-    initials: "RS"
-  },
-  {
-    name: "Ayesha Khan",
-    type: "Advance payment",
-    method: "Card",
-    amount: "+₹3,000",
-    time: "11:15 AM",
-    initials: "AK"
-  },
-  {
-    name: "Arjun Reddy",
-    type: "Restaurant",
-    method: "Cash",
-    amount: "+₹1,200",
-    time: "12:30 PM",
-    initials: "AR"
-  }
-];
-
 
 /* =========================================
    BOOKINGS MANAGEMENT PAGE
@@ -217,11 +158,9 @@ function BookingsPage() {
     ? Number(form.roomPrice) * nights
     : 0;
   const servicesAmount = selectedServiceLines.reduce((sum, item) => sum + item.total, 0);
-  const subtotal = roomAmount + servicesAmount;
-  const cgst = Number((subtotal * 0.025).toFixed(2));
-  const sgst = Number((subtotal * 0.025).toFixed(2));
-  const gst = Number((cgst + sgst).toFixed(2));
-  const grandTotal = Number((subtotal + gst).toFixed(2));
+  const grandTotal = round2(roomAmount + servicesAmount); // inclusive of GST
+  const { taxable: subtotal, cgst, sgst, rounding } = splitInclusiveGst(grandTotal);
+  const gst = round2(cgst + sgst);
 
   const closeForm = () => {
     setShowForm(false);
@@ -350,6 +289,7 @@ function BookingsPage() {
       cgst,
       sgst,
       tax: gst,
+      rounding,
       total: grandTotal,
       status: "Generated"
     };
@@ -549,7 +489,7 @@ function BookingsPage() {
                   <label>Check-out date *<input type="date" name="checkOut" value={form.checkOut} min={form.checkIn || undefined} onChange={updateForm} /></label>
                   <label>Number of guests *<input type="number" min="1" name="guests" value={form.guests} onChange={updateForm} /></label>
                   <label>Room category *<select name="roomCategory" value={form.roomCategory} onChange={updateForm}><option value="">Select room category</option>{roomCategories.map(category => <option key={category} value={category}>{category}</option>)}</select></label>
-                  <label>Room price per night (₹) *<input type="number" min="1" name="roomPrice" value={form.roomPrice} onChange={updateForm} placeholder="Enter room price" /></label>
+                  <label>Room price per night (₹, incl. GST) *<input type="number" min="1" name="roomPrice" value={form.roomPrice} onChange={updateForm} placeholder="Enter room price" /></label>
                 </div>
               </div>
             )}
@@ -582,12 +522,12 @@ function BookingsPage() {
                   <div><span>Guest</span><strong>{form.full_name}</strong></div>
                   <div><span>Room category</span><strong>{form.roomCategory}</strong></div>
                   <div><span>Stay</span><strong>{nights} night(s)</strong></div>
-                  <div><span>Room charges (before GST)</span><strong>₹{roomAmount.toLocaleString("en-IN")}</strong></div>
-                  <div><span>Services (before GST)</span><strong>₹{servicesAmount.toLocaleString("en-IN")}</strong></div>
-                  <div><span>Subtotal (before GST)</span><strong>₹{subtotal.toLocaleString("en-IN")}</strong></div>
+                  <div><span>Room charges (incl. GST)</span><strong>₹{roomAmount.toLocaleString("en-IN")}</strong></div>
+                  <div><span>Services (incl. GST)</span><strong>₹{servicesAmount.toLocaleString("en-IN")}</strong></div>
+                  <div><span>Taxable amount</span><strong>₹{subtotal.toLocaleString("en-IN")}</strong></div>
                   <div><span>CGST (2.5%)</span><strong>₹{cgst.toLocaleString("en-IN")}</strong></div>
                   <div><span>SGST (2.5%)</span><strong>₹{sgst.toLocaleString("en-IN")}</strong></div>
-                  <div className="grand"><span>Final amount (including GST)</span><strong>₹{grandTotal.toLocaleString("en-IN")}</strong></div>
+                  <div className="grand"><span>Grand total</span><strong>₹{grandTotal.toLocaleString("en-IN")}</strong></div>
                 </div>
                 <div className="room-form-grid">
                   <label>Amount received (₹)<input type="number" min="0" max={grandTotal} step="0.01" name="paymentAmount" value={form.paymentAmount} onChange={updateForm} placeholder="Enter amount received" /></label>
@@ -1428,7 +1368,7 @@ function ServicesPage() {
                 </label>
 
                 <label>
-                  Price (₹) *
+                  Price (₹, incl. GST) *
                   <input
                     type="number"
                     min="1"
@@ -1590,11 +1530,9 @@ function BillingPage() {
     0
   );
 
-  const invoiceSubtotal = accommodationAmount + servicesTotal + extraTotal;
-  const invoiceCgst = Number((invoiceSubtotal * 0.025).toFixed(2));
-  const invoiceSgst = Number((invoiceSubtotal * 0.025).toFixed(2));
-  const invoiceGst = Number((invoiceCgst + invoiceSgst).toFixed(2));
-  const invoiceTotal = Number((invoiceSubtotal + invoiceGst).toFixed(2));
+  // All charges are GST-inclusive; GST is backed out of the total.
+  const invoiceTotal = round2(accommodationAmount + servicesTotal + extraTotal);
+  const { taxable: invoiceSubtotal } = splitInclusiveGst(invoiceTotal);
 
   const balance = invoiceTotal - totalPaid;
 
@@ -1681,14 +1619,9 @@ function BillingPage() {
       }))
     ];
 
-    const subtotal = items.reduce(
-      (sum, item) => sum + item.total,
-      0
-    );
-    const cgst = Number((subtotal * 0.025).toFixed(2));
-    const sgst = Number((subtotal * 0.025).toFixed(2));
-    const tax = Number((cgst + sgst).toFixed(2));
-    const total = Number((subtotal + tax).toFixed(2));
+    const total = round2(items.reduce((sum, item) => sum + item.total, 0));
+    const { taxable: subtotal, cgst, sgst, rounding } = splitInclusiveGst(total);
+    const tax = round2(cgst + sgst);
 
     const invoice = {
       id: Date.now(),
@@ -1704,6 +1637,7 @@ function BillingPage() {
       cgst,
       sgst,
       tax,
+      rounding,
       total,
       status: "Generated"
     };
@@ -1800,16 +1734,19 @@ function BillingPage() {
       }
     });
 
-    // Room and service prices are before GST. Add 2.5% CGST + 2.5% SGST.
-    const subtotal = invoiceItems.reduce(
-      (sum, item) => sum + Number(item.total || 0),
-      0
-    );
-    const cgstAmount = Number((subtotal * 0.025).toFixed(2));
-    const sgstAmount = Number((subtotal * 0.025).toFixed(2));
-    const gstAmount = Number((cgstAmount + sgstAmount).toFixed(2));
-    const grandTotal = Number((subtotal + gstAmount).toFixed(2));
+    // Every line amount is GST-inclusive; split each line into taxable + CGST + SGST
+    const lineItems = invoiceItems.map(item => ({
+      ...item,
+      ...splitInclusiveGst(item.total)
+    }));
+
+    const subtotal = round2(lineItems.reduce((s, i) => s + i.taxable, 0));
+    const cgstAmount = round2(lineItems.reduce((s, i) => s + i.cgst, 0));
+    const sgstAmount = round2(lineItems.reduce((s, i) => s + i.sgst, 0));
+    const grandTotal = round2(lineItems.reduce((s, i) => s + i.total, 0));
+    const roundingAmount = round2(grandTotal - (subtotal + cgstAmount + sgstAmount)) || 0;
     const balanceDue = Math.max(0, grandTotal - paidAmount);
+
     const formatStayDate = (date) => {
       if (!date) return "—";
       const datePart = String(date).split("T")[0];
@@ -1817,18 +1754,17 @@ function BillingPage() {
       return year && month && day ? `${day}/${month}/${year}` : String(date);
     };
 
-    const itemRows = invoiceItems
-      .map(
-        (item) => `
-          <tr>
-            <td class="description">${safeText(item.description)}</td>
-            <td class="center">${Number(item.quantity || 0)}</td>
-            <td class="right">₹${formatAmount(item.unitPrice)}</td>
-            <td class="right">₹${formatAmount(item.total)}</td>
-          </tr>
-        `
-      )
-      .join("");
+    const itemRows = lineItems
+      .map(item => `
+        <tr>
+          <td class="description">${safeText(item.description)}</td>
+          <td class="center">${Number(item.quantity || 0)}</td>
+          <td class="right">Rs. ${formatAmount(item.taxable)}</td>
+          <td class="right">Rs. ${formatAmount(item.cgst)}</td>
+          <td class="right">Rs. ${formatAmount(item.sgst)}</td>
+          <td class="right"><strong>Rs. ${formatAmount(item.total)}</strong></td>
+        </tr>
+      `).join("");
 
     const printWindow = window.open("", "_blank");
 
@@ -1996,7 +1932,7 @@ function BillingPage() {
           }
 
           .description {
-            width: 45%;
+            width: 34%;
           }
 
           .center {
@@ -2186,13 +2122,12 @@ function BillingPage() {
                 Telangana, India<br/>
                 Phone: 9640477283 <br/>
                 Email: mangoestateresorts@gmail.com<br/>
-                GSTIN: 36AAGCS9294M1ZG <br/>
+                GSTIN: 36DAIPG1405G1Z4 <br/>
               </div>
             </div>
 
             <div class="invoice-title">
-              <h2>INVOICE</h2>
-              <p>${safeText(invoice.type)} BILL</p>
+              <h2>TAX INVOICE</h2>
             </div>
 
           </div>
@@ -2261,8 +2196,10 @@ function BillingPage() {
               <tr>
                 <th>Description</th>
                 <th>Qty</th>
-                <th class="right">Unit Price</th>
-                <th class="right">Amount</th>
+                <th class="right">Taxable</th>
+                <th class="right">CGST</th>
+                <th class="right">SGST</th>
+                <th class="right">Total</th>
               </tr>
             </thead>
 
@@ -2275,23 +2212,28 @@ function BillingPage() {
           <div class="totals">
 
             <div class="total-row">
-              <span>Taxable value</span>
-              <strong>₹${formatAmount(subtotal)}</strong>
+              <span>Taxable Amount</span>
+              <strong>Rs. ${formatAmount(subtotal)}</strong>
             </div>
 
             <div class="total-row">
-              <span>CGST (2.5%)</span>
-              <strong>₹${formatAmount(cgstAmount)}</strong>
+              <span>CGST @ 2.5%</span>
+              <strong>Rs. ${formatAmount(cgstAmount)}</strong>
             </div>
 
             <div class="total-row">
-              <span>SGST (2.5%)</span>
-              <strong>₹${formatAmount(sgstAmount)}</strong>
+              <span>SGST @ 2.5%</span>
+              <strong>Rs. ${formatAmount(sgstAmount)}</strong>
+            </div>
+
+            <div class="total-row">
+              <span>Rounding Adjustment</span>
+              <strong>Rs. ${formatAmount(roundingAmount)}</strong>
             </div>
 
             <div class="grand-total">
-              <span>Grand Total (including GST)</span>
-              <span>₹${formatAmount(grandTotal)}</span>
+              <span>GRAND TOTAL</span>
+              <span>Rs. ${formatAmount(grandTotal)}</span>
             </div>
 
           </div>
@@ -2301,12 +2243,12 @@ function BillingPage() {
 
             <div>
               Amount Paid
-              <strong>₹${formatAmount(paidAmount)}</strong>
+              <strong>Rs. ${formatAmount(paidAmount)}</strong>
             </div>
 
             <div>
               Balance Due
-              <strong>₹${formatAmount(balanceDue)}</strong>
+              <strong>Rs. ${formatAmount(balanceDue)}</strong>
             </div>
 
             <div>
@@ -2494,7 +2436,7 @@ function BillingPage() {
             <div className="table-toolbar">
               <div>
                 <h3>Invoice charges</h3>
-                <p>Accommodation, booking services and additional charges.</p>
+                <p>Accommodation, booking services and additional charges (all GST-inclusive).</p>
               </div>
 
               <button
@@ -2605,15 +2547,18 @@ function BillingPage() {
               </div>
 
               <div className="room-summary-card">
+                <span>Taxable amount</span>
+                <strong>{formatCurrency(invoiceSubtotal)}</strong>
+              </div>
+
+              <div className="room-summary-card">
                 <span>Invoice total</span>
                 <strong>{formatCurrency(invoiceTotal)}</strong>
               </div>
             </div>
 
             <p className="page-subtitle">
-              GST is not calculated here. Confirm applicable GST rates and
-              invoice details with the resort accountant before issuing
-              official tax invoices.
+              All charges above are GST-inclusive. CGST (2.5%) and SGST (2.5%) are shown separately on the printed invoice.
             </p>
 
             <div className="modal-actions">
@@ -2990,6 +2935,7 @@ function App() {
 
   const allBookings = storage.get("bookings", []);
   const allPayments = storage.get("payments", []);
+  const allBookingServices = storage.get("bookingServices", []);
 
   const today = new Date();
   today.setHours(0, 0, 0, 0);
@@ -3018,10 +2964,13 @@ function App() {
       1,
       Math.ceil((checkOut - checkIn) / (1000 * 60 * 60 * 24))
     );
-    return (
-      Number(booking.totalAmount || booking.total || 0) ||
-      Number(booking.pricePerNight || 0) * nights
-    );
+    const roomAmount =
+      Number(booking.totalAmount ?? booking.total ?? 0) ||
+      Number(booking.pricePerNight || 0) * nights;
+    const servicesAmount = allBookingServices
+      .filter((item) => String(item.bookingId) === String(booking.id))
+      .reduce((sum, item) => sum + Number(item.total || 0), 0);
+    return round2(roomAmount + servicesAmount); // already GST-inclusive
   };
 
 
@@ -3097,9 +3046,9 @@ function App() {
     check_outs: activeBookings.filter((booking) => booking.checkOut === todayString).length,
     guests_staying: activeBookings
       .filter((booking) => {
-        const checkIn = new Date(booking.checkIn);
-        const checkOut = new Date(booking.checkOut);
-        return checkIn <= today && checkOut > today;
+        const checkIn = String(booking.checkIn || "").split("T")[0];
+        const checkOut = String(booking.checkOut || "").split("T")[0];
+        return checkIn && checkOut && checkIn <= todayString && checkOut > todayString;
       })
       .reduce((sum, booking) => sum + Number(booking.guests || 0), 0),
   };
@@ -3112,9 +3061,29 @@ function App() {
   });
 
   const filteredBookings = useMemo(() => {
-    const recentBookings = [...activeBookings]
-      .sort((a, b) => new Date(b.createdAt || 0) - new Date(a.createdAt || 0))
-      .slice(0, 5)
+    const formatBookingDate = (value) => {
+      if (!value) return "—";
+      const datePart = String(value).split("T")[0];
+      const date = new Date(`${datePart}T00:00:00`);
+      return Number.isNaN(date.getTime())
+        ? String(value)
+        : date.toLocaleDateString("en-IN", {
+            day: "2-digit",
+            month: "short",
+            year: "numeric",
+          });
+    };
+
+    const upcomingBookings = [...activeBookings]
+      .filter((booking) => {
+        const checkOut = String(booking.checkOut || "").split("T")[0];
+        return checkOut && checkOut >= todayString;
+      })
+      .sort((a, b) => {
+        const dateA = new Date(`${String(a.checkIn || "").split("T")[0]}T00:00:00`);
+        const dateB = new Date(`${String(b.checkIn || "").split("T")[0]}T00:00:00`);
+        return dateA - dateB;
+      })
       .map((booking) => ({
         id: booking.bookingNumber || booking.id,
         name: booking.customerName || "Guest",
@@ -3124,19 +3093,20 @@ function App() {
           .join("")
           .toUpperCase()
           .slice(0, 2),
-        room: booking.roomTypeName || "Room",
-        checkin: booking.checkIn || "",
-        checkout: booking.checkOut || "",
+        room: booking.roomTypeName || booking.roomCategory || "Room",
+        bookedOn: formatBookingDate(booking.createdAt),
+        checkin: formatBookingDate(booking.checkIn),
+        checkout: formatBookingDate(booking.checkOut),
         amount: formatCurrency(getBookingAmount(booking)),
         status: booking.status || "Confirmed",
       }));
 
-    return recentBookings.filter((booking) =>
+    return upcomingBookings.filter((booking) =>
       `${booking.name} ${booking.id} ${booking.room}`
         .toLowerCase()
         .includes(search.toLowerCase())
     );
-  }, [search, allBookings]);
+  }, [search, allBookings, allBookingServices]);
 
   const navigate = (page) => {
     setActivePage(page);
@@ -3479,8 +3449,8 @@ function App() {
 
                 <div>
                   <div className="section-kicker">RESERVATIONS</div>
-                  <h3>Recent bookings</h3>
-                  <p>A quick look at your latest guest reservations</p>
+                  <h3>Upcoming & current bookings</h3>
+                  <p>Guest names and reserved stay dates, sorted by check-in</p>
                 </div>
 
                 <div className="table-tools">
@@ -3519,9 +3489,10 @@ function App() {
                       <th>BOOKING ID</th>
                       <th>GUEST</th>
                       <th>ROOM TYPE</th>
+                      <th>BOOKED ON</th>
                       <th>CHECK-IN</th>
                       <th>CHECK-OUT</th>
-                      <th>AMOUNT</th>
+                      <th>AMOUNT (INCL. GST)</th>
                       <th>STATUS</th>
                     </tr>
                   </thead>
@@ -3545,6 +3516,7 @@ function App() {
                         </td>
 
                         <td>{booking.room}</td>
+                        <td>{booking.bookedOn}</td>
                         <td>{booking.checkin}</td>
                         <td>{booking.checkout}</td>
 
@@ -3567,8 +3539,8 @@ function App() {
 
                     {filteredBookings.length === 0 && (
                       <tr>
-                        <td colSpan="7" className="empty-state">
-                          No matching bookings found.
+                        <td colSpan="8" className="empty-state">
+                          No upcoming or current bookings found.
                         </td>
                       </tr>
                     )}
